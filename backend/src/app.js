@@ -32,6 +32,12 @@ app.use('/imagenes', express.static(path.join(__dirname, '../../client/public/im
 
 app.use('/api/productos', productosRouter);
 
+// Health check para Render y para verificar que la base responde
+app.get('/health', (req, res) => {
+  const estado = require('mongoose').connection.readyState; // 1 = conectada
+  res.status(estado === 1 ? 200 : 503).json({ status: estado === 1 ? 'ok' : 'sin-base-de-datos' });
+});
+
 // Ruta raíz informativa de la API
 app.get('/', (req, res) => {
   res.json({

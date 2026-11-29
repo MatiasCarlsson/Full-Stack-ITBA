@@ -1,5 +1,5 @@
 // components/products/ProductDetail.jsx
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useCart } from '../../context/CartContext';
 import {
   CheckIcon,
@@ -25,6 +25,8 @@ function ProductDetail({ producto, onVolver, onAgregarAlCarrito, onAbrirCarrito 
 
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState(false);
+  const timerAgregado = useRef(null);
+  useEffect(() => () => clearTimeout(timerAgregado.current), []);
 
   // Formato de moneda para Argentina (ARS)
   const precioFormateado = new Intl.NumberFormat('es-AR', {
@@ -47,8 +49,11 @@ function ProductDetail({ producto, onVolver, onAgregarAlCarrito, onAbrirCarrito 
     maximumFractionDigits: 0,
   }).format(Math.round(producto.precio * 0.9));
 
+  const sinStock = !(producto.stock > 0);
   const stockMsg =
-    producto.stock > 5
+    sinStock
+      ? { clase: 'detalle__stock--bajo', texto: 'Sin stock por el momento' }
+      : producto.stock > 5
       ? { clase: 'detalle__stock--disponible', texto: `${producto.stock} unidades listas en taller` }
       : { clase: 'detalle__stock--bajo', texto: `Últimas ${producto.stock} unidades disponibles` };
 
@@ -68,9 +73,8 @@ function ProductDetail({ producto, onVolver, onAgregarAlCarrito, onAbrirCarrito 
       contextCart.agregarAlCarrito(producto, cantidad);
     }
     setAgregado(true);
-    setTimeout(() => {
-      setAgregado(false);
-    }, 2200);
+    clearTimeout(timerAgregado.current);
+    timerAgregado.current = setTimeout(() => setAgregado(false), 2200);
   };
 
   const handleAbrir = onAbrirCarrito || (contextCart ? contextCart.abrirCarrito : null);
@@ -181,7 +185,7 @@ function ProductDetail({ producto, onVolver, onAgregarAlCarrito, onAbrirCarrito 
           </div>
 
           {/* Tags de materiales */}
-          {producto.materiales && (
+          {Array.isArray(producto.materiales) && producto.materiales.length > 0 && (
             <div className="detalle__materiales-wrap">
               <span className="detalle__spec-label">Materiales y Acabados:</span>
               <div className="detalle__materiales-lista">
@@ -212,13 +216,13 @@ function ProductDetail({ producto, onVolver, onAgregarAlCarrito, onAbrirCarrito 
                 type="button"
                 className="detalle__qty-btn"
                 onClick={() => handleModificarQty(1)}
-                disabled={producto.stock && cantidad >= producto.stock}
+                disabled={sinStock || cantidad >= producto.stock}
                 aria-label="Sumar una unidad"
               >
                 +
               </button>
             </div>
-            {producto.stock && (
+            {producto.stock > 0 && (
               <span className="detalle__qty-max">Máx. {producto.stock} un.</span>
             )}
           </div>
@@ -229,6 +233,7 @@ function ProductDetail({ producto, onVolver, onAgregarAlCarrito, onAbrirCarrito 
               type="button"
               className={`btn btn--primario detalle__btn-add ${agregado ? 'btn--agregado' : ''}`}
               onClick={handleAgregar}
+              disabled={sinStock}
               aria-label={`Agregar ${producto.nombre} al carrito`}
             >
               {agregado ? (

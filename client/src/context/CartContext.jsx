@@ -2,21 +2,57 @@
 // Contexto global del carrito de compras y notificaciones toast
 // Elimina el prop-drilling en la aplicación y optimiza re-renders
 
-import { createContext, useContext, useState, useMemo, useCallback } from 'react';
+import { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 
 const CartContext = createContext(null);
 
+// El carrito se guarda en el navegador de cada visitante, así sobrevive a recargas
+// y cada persona ve el suyo (no depende del servidor ni del localhost).
+const CLAVE_CARRITO = 'hermanos-jota-carrito';
+
+function leerCarritoGuardado() {
+  try {
+    const crudo = window.localStorage.getItem(CLAVE_CARRITO);
+    const datos = crudo ? JSON.parse(crudo) : [];
+    if (!Array.isArray(datos)) return [];
+    return datos.filter(
+      (item) => item && (item._id || item.id) && Number.isFinite(item.cantidad) && item.cantidad > 0
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function CartProvider({ children }) {
-  const [carrito, setCarrito] = useState([]);
+  const [carrito, setCarrito] = useState(leerCarritoGuardado);
   const [carritoAbierto, setCarritoAbierto] = useState(false);
   const [toastMensaje, setToastMensaje] = useState(null);
 
+  const timerToast = useRef(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito));
+    } catch {
+      // Almacenamiento lleno o bloqueado: el carrito sigue funcionando en memoria.
+    }
+  }, [carrito]);
+
+  // Si otra pestaña modifica el carrito, esta se sincroniza.
+  useEffect(() => {
+    const alCambiar = (e) => {
+      if (e.key === CLAVE_CARRITO) setCarrito(leerCarritoGuardado());
+    };
+    window.addEventListener('storage', alCambiar);
+    return () => window.removeEventListener('storage', alCambiar);
+  }, []);
+
+  useEffect(() => () => clearTimeout(timerToast.current), []);
+
   const mostrarToast = useCallback((mensaje) => {
     setToastMensaje(mensaje);
-    const timer = setTimeout(() => {
-      setToastMensaje(null);
-    }, 2500);
-    return () => clearTimeout(timer);
+    clearTimeout(timerToast.current);
+    timerToast.current = setTimeout(() => setToastMensaje(null), 2500);
   }, []);
 
   const agregarAlCarrito = useCallback((producto, cantidad = 1) => {
@@ -24,15 +60,16 @@ export function CartProvider({ children }) {
     const productoId = producto._id || producto.id;
 
     setCarrito((prev) => {
+      const tope = producto.stock > 0 ? producto.stock : Infinity;
       const existe = prev.find((item) => (item._id || item.id) === productoId);
       if (existe) {
         return prev.map((item) =>
           (item._id || item.id) === productoId
-            ? { ...item, cantidad: item.cantidad + qty }
+            ? { ...item, cantidad: Math.min(item.cantidad + qty, tope) }
             : item
         );
       }
-      return [...prev, { ...producto, cantidad: qty }];
+      return [...prev, { ...producto, cantidad: Math.min(qty, tope) }];
     });
 
     mostrarToast(
@@ -47,7 +84,8 @@ export function CartProvider({ children }) {
       prev
         .map((item) => {
           if ((item._id || item.id) === id) {
-            const nuevaCantidad = item.cantidad + delta;
+            const tope = item.stock > 0 ? item.stock : Infinity;
+            const nuevaCantidad = Math.min(item.cantidad + delta, tope);
             return nuevaCantidad > 0 ? { ...item, cantidad: nuevaCantidad } : null;
           }
           return item;

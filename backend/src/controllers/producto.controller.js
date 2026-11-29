@@ -3,6 +3,20 @@
 
 const Producto = require('../models/Producto');
 
+// Solo estos campos pueden venir del cliente. Evita que alguien inyecte _id, createdAt
+// u otros campos no previstos al crear o editar.
+const CAMPOS_PERMITIDOS = [
+  'nombre', 'descripcion', 'precio', 'stock', 'imagenUrl',
+  'categoria', 'materiales', 'dimensiones', 'destacado',
+];
+
+function filtrarCampos(body = {}) {
+  return CAMPOS_PERMITIDOS.reduce((acc, campo) => {
+    if (body[campo] !== undefined) acc[campo] = body[campo];
+    return acc;
+  }, {});
+}
+
 /**
  * Obtiene el listado completo de productos desde MongoDB Atlas.
  * GET /api/productos
@@ -44,7 +58,7 @@ async function obtenerProductoPorId(req, res, next) {
  */
 async function crearProducto(req, res, next) {
   try {
-    const nuevoProducto = new Producto(req.body);
+    const nuevoProducto = new Producto(filtrarCampos(req.body));
     const productoGuardado = await nuevoProducto.save();
     res.status(201).json(productoGuardado);
   } catch (error) {
@@ -61,7 +75,7 @@ async function actualizarProducto(req, res, next) {
     const { id } = req.params;
     const productoActualizado = await Producto.findByIdAndUpdate(
       id,
-      req.body,
+      filtrarCampos(req.body),
       {
         returnDocument: 'after', // Retorna el documento ya actualizado
         runValidators: true,     // Aplica las validaciones del esquema

@@ -161,7 +161,7 @@ function CartDrawer({
                           type="button"
                           className="cart-item__btn-qty"
                           onClick={() => onModificarCantidad(itemId, 1)}
-                          disabled={item.stock && item.cantidad >= item.stock}
+                          disabled={item.stock > 0 && item.cantidad >= item.stock}
                           aria-label={`Sumar una unidad de ${item.nombre}`}
                         >
                           +

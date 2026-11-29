@@ -1,5 +1,5 @@
 // components/products/ProductCard.jsx
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { CheckIcon, CartIcon } from '../common/Icons';
@@ -17,6 +17,8 @@ function ProductCard({ producto, onAgregarAlCarrito }) {
   }
 
   const [agregado, setAgregado] = useState(false);
+  const timerAgregado = useRef(null);
+  useEffect(() => () => clearTimeout(timerAgregado.current), []);
 
   // Compatibilidad: 'imagenUrl' (MongoDB) o 'imagen' (datos locales Sprint 3-4)
   const imagenSrc = producto.imagenUrl || producto.imagen || '/imagenes/logo.svg';
@@ -37,9 +39,8 @@ function ProductCard({ producto, onAgregarAlCarrito }) {
       contextCart.agregarAlCarrito(producto);
     }
     setAgregado(true);
-    setTimeout(() => {
-      setAgregado(false);
-    }, 1200);
+    clearTimeout(timerAgregado.current);
+    timerAgregado.current = setTimeout(() => setAgregado(false), 1200);
   };
 
   return (
